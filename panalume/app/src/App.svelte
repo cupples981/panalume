@@ -19,6 +19,15 @@
   import { param, setParentHash } from './lib/params.js';
   import { cards as cardTypes } from './lib/registry.js';
   import { reloadFromServer, startView, shownViews, viewOn, viewName, sidebarOn } from './lib/config.svelte.js';
+  import { t } from './lib/tpl.js';
+  import { swipeViews } from './lib/swipe.js';
+  // Swipe between views (#223), where this device's layout turns it on.
+  $effect(() => swipeViews(() => {
+    const L = app.config?.layouts?.[app.device] || {};
+    return { on: !!L.swipe_views && !app.editing && !app.popup, wrap: !!L.swipe_wrap, views: shownViews(), current: app.view, go: setView };
+  }));
+  // With swiping on, a sideways swipe isn't also the browser's own back / forward.
+  $effect(() => { document.documentElement.classList.toggle('swipe-views', !!app.config?.layouts?.[app.device]?.swipe_views); });
 
   let vw = $state(innerWidth);
   const autoDevice = detectDevice();
@@ -108,7 +117,7 @@
     `--text:${th.text}`, `--muted:${th.muted}`, `--accent:${th.accent}`, `--on:${th.on}`,
     `--card-bg:${th.cardBg}`, `--card-border:${th.cardBorder}`, `--card-shadow:${th.cardShadow}`,
     `--radius:${th.cardRadius}px`, `--pad:${th.cardPadding}px`, `--blur:${th.cardBlur}px`, `--sidebar-bg:${th.sidebarBg}`,
-    `--font:${th.font}`, `--page-bg:${th.background}`,
+    `--font:${th.font}`, `--page-bg:${t(th.background) ?? ''}`,
   ].join(';') : '');
   $effect(() => { document.documentElement.style.cssText = rootStyle + `; --sa-top: ${safe.top}px; --sa-right: ${safe.right}px; --sa-bottom: ${safe.bottom}px; --sa-left: ${safe.left}px; --sa-pad-bottom: ${fillsBottom() ? 0 : safe.bottom}px;`; });
 
@@ -268,4 +277,5 @@
     .bar select { max-width: 6.5em; padding: 0 6px; }
     .bar .lbl, .st { display: none; } /* folded phones: Done becomes just the tick; no Saved label */
   }
+  :global(html.swipe-views), :global(html.swipe-views body) { overscroll-behavior-x: none; }
 </style>

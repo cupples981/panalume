@@ -125,7 +125,7 @@ export function layout(dev = app.device) {
   if (l.mode === 'same') return ls.tablet;
   // Outside editing, hidden cards are left out of the automatic phone layout, so
   // the rest close up (and small cards re-pair) instead of leaving gaps.
-  return reflow(ls.tablet, l.width, app.config.views, app.config.cards, app.editing ? null : (p) => cardHidden(app.config.cards[p.card]));
+  return reflow(ls.tablet, l.width, app.config.views, app.config.cards, app.editing ? null : (p) => cardHidden(app.config.cards[p.card]), !!l.pin_nav);
 }
 
 /** Which stored layout edits on this device go to. */
@@ -249,6 +249,7 @@ function normalise(c) {
   c.style ??= {};
   c.tap ??= {};
   c.hold ??= {};
+  c.double_tap ??= {};
   // Cameras imported from ha-fusion were saved as "more-info"; they now open full screen.
   if (c.type === 'camera' && c.tap.action === 'more-info' && !c.tap.entity) delete c.tap.action;
   return c;

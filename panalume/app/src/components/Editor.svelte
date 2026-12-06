@@ -89,6 +89,9 @@
     ...(a?.action === 'ha-page' ? [{ key: 'path', label: 'Home Assistant page', type: 'text', placeholder: '/config/devices/dashboard', hint: 'The part of the address after the Home Assistant host, e.g. /lovelace/energy or /history. Template ok. Where Panalume isn\'t opened through Home Assistant (direct port, Docker), use the full address instead.' }] : []),
     ...(a?.action === 'url' ? [{ key: 'url', label: 'URL', type: 'text' }] : []),
   ];
+  // Double tap does nothing unless it's set; a card with one waits a moment after a tap
+  // in case a second one follows (#224).
+  const dblFields = (a) => actFields(a).map((f) => (f.key === 'action' ? { ...f, options: ['none', ...ACTIONS.filter((x) => x !== 'default' && x !== 'none')], hint: 'With a double tap set, a single tap waits a quarter of a second in case a second tap follows.' } : f));
   // Copy and paste a card's look (its Style tab), remembered on this screen; and saved
   // styles that cards can use, so changing one changes them all (#177).
   let styleClip = $state((() => { try { return JSON.parse(localStorage.getItem('hd-style-clip') || 'null'); } catch { return null; } })());
@@ -373,6 +376,8 @@
           <div class="fields">{#each actFields(card.tap) as f (f.key)}<Field obj={card.tap} {f} />{/each}</div>
           <h4>Hold</h4>
           <div class="fields">{#each actFields(card.hold) as f (f.key)}<Field obj={card.hold} {f} />{/each}</div>
+          <h4>Double tap</h4>
+          {#if card.double_tap}<div class="fields">{#each dblFields(card.double_tap) as f (f.key)}<Field obj={card.double_tap} {f} />{/each}</div>{/if}
           <Field obj={card} f={{ key: 'popupHeight', label: 'Height when shown inside a pop-up', type: 'number' }} />
         {:else}
           <div class="grid4">
@@ -411,6 +416,7 @@
         <div class="fields">
           <Field obj={{ mode: app.config.layouts[app.device].mode }} f={{ key: 'mode', label: `${DEVICES[app.device].label} shows`, type: 'select', options: Object.entries(MODES).map(([value, label]) => ({ value, label })) }} onset={(v) => (v === 'custom' || confirm('Discard this device\'s own layout?')) && setMode(app.device, v)} />
         </div>
+        {#if app.config.layouts[app.device].mode === 'auto'}<div class="fields"><Field obj={app.config.layouts[app.device]} f={{ key: 'pin_nav', label: 'Keep the navigation at the top while scrolling', type: 'bool', hint: 'The Navigation card from the sidebar stays in a bar across the top, instead of scrolling away with each view.' }} /></div>{/if}
         <p class="hint">{app.config.layouts[app.device].mode === 'custom' ? 'This device has its own layout. Cards added anywhere are still added here too.' : 'Edits here change the tablet layout' + (app.config.layouts[app.device].mode === 'auto' ? ' — or drag something to start a custom phone layout.' : '.')}</p>
       {/if}
       <div class="fields">
@@ -424,6 +430,8 @@
         <Field obj={screenOpts} f={{ key: 'hidden', label: 'Views left out on this screen', type: 'views', hint: 'Saved on this screen only, e.g. a tablet for visitors that shouldn\'t offer the energy or calendar views. They\'re left out of the Navigation card and the views menu here. It tidies what the screen offers; it isn\'t a lock.' }} onset={(v) => { screenOpts.hidden = v; setScreenHidden(v); }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'return_mins', label: 'Go back to the home view after (minutes without a touch, blank = never)', type: 'number', hint: 'For wall tablets left on another page. ?return=5 in the address does the same and wins.' }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'popup_secs', label: 'Close pop-ups after (seconds without a touch, blank = never)', type: 'number', hint: 'Each touch inside the pop-up starts the count again.' }} />
+        <Field obj={app.config.layouts[app.device]} f={{ key: 'swipe_views', label: 'Swipe left and right to change view', type: 'bool', hint: 'A quick sideways swipe goes to the next or previous view. Swipes that start on a slider, button, map or anything that scrolls sideways are left to it.' }} />
+        {#if app.config.layouts[app.device].swipe_views}<Field obj={app.config.layouts[app.device]} f={{ key: 'swipe_wrap', label: 'Go round from the last view to the first', type: 'bool' }} />{/if}
         <Field obj={app.config.layouts[app.device]} f={{ key: 'fill_bottom', label: 'Use the screen right down to the bottom edge', type: 'bool', hint: 'For a wall iPad: cards go under the home bar line instead of stopping short of it. Leave off if you tap cards at the very bottom of the screen.' }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'saver_mins', label: 'Screensaver after (minutes without a touch, blank = never)', type: 'number', hint: 'A dim clock, or your photos, until the screen is tapped. ?saver=10 in the address does the same.' }} />
         {#if Number(app.config.layouts[app.device].saver_mins) > 0}
@@ -475,7 +483,8 @@
             <Field obj={v} f={{ key: 'name', label: 'Name', type: 'text' }} />
             <Field obj={v} f={{ key: 'icon', label: 'Icon', type: 'icon' }} />
             <Field obj={v} f={{ key: 'image', label: 'Image (URL or path — shown instead of the icon)', type: 'text' }} />
-            <Field obj={v} f={{ key: 'background', label: 'Background (overrides theme)', type: 'text' }} />
+            <Field obj={v} f={{ key: 'background', label: 'Background (overrides theme, template ok)', type: 'text', placeholder: "url(/local/fog.svg) center / cover", hint: 'Any CSS background, or a template that gives one, e.g. a different picture or gradient for each kind of weather.' }} />
+            <Field obj={v} f={{ key: 'css', label: 'Custom CSS for this view (template ok)', type: 'textarea', placeholder: "&::before { content: ''; position: absolute; inset: 0; … }", hint: 'Plain declarations style the view itself; rules such as &::before or & .card style what\'s in it. @keyframes can go here or in a card\'s Custom CSS.' }} />
             <Field obj={v} f={{ key: 'badge', label: 'Badge (template)', type: 'text', placeholder: "{{ is_state('binary_sensor.kitchen_motion', 'on') }}", hint: 'Shown on the view\'s icon in the Navigation card and the views menu: a dot when this is true, or an icon if it gives an icon name (mdi:walk). Empty or false shows nothing.' }} />
             {#if v.badge}<Field obj={v} f={{ key: 'badge_color', label: 'Badge colour (blank = accent)', type: 'color' }} />{/if}
             <Field obj={v} f={{ key: 'no_sidebar', label: 'Hide the sidebar on this view', type: 'bool', hint: 'For views you reach another way, e.g. a room opened from a Rooms view, with a Back button instead. The view gets the full width.' }} />
